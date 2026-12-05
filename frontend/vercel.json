@@ -1,0 +1,11 @@
+{
+  "installCommand": "npm install --legacy-peer-deps",
+  "buildCommand": "node scripts/configure-prod.js && npm run build -- --configuration production",
+  "outputDirectory": "dist/frontend/browser",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

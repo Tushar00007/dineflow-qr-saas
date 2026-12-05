@@ -1,0 +1,411 @@
+<div class="cust-shell">
+  @if (loading()) {
+    <div class="cust-container" style="padding-top: 32px">
+      <div class="df-skeleton" style="height: 220px; border-radius: 22px; margin-bottom: 18px"></div>
+      <div class="df-skeleton" style="height: 48px; border-radius: 14px; margin-bottom: 18px"></div>
+      <div class="menu-grid">
+        @for (n of [1,2,3,4]; track n) {
+          <div class="df-skeleton" style="height: 150px; border-radius: 16px"></div>
+        }
+      </div>
+    </div>
+  } @else if (qrError()) {
+    <div class="qr-error-wrap">
+      <div class="qr-error-card">
+        <lucide-icon [img]="AlertTriangle" [size]="42" style="color: #dc2626"></lucide-icon>
+        <h2>Invalid or Expired QR Code</h2>
+        <p>{{ qrError() }}</p>
+        <p class="hint">Please ask your restaurant server for an updated table QR code.</p>
+      </div>
+    </div>
+  } @else if (restaurant(); as rest) {
+    <!-- Hero Header -->
+    <header class="hero-banner">
+      <img [src]="resolveImage(rest.coverImageUrl)" [alt]="rest.name" class="cover-img" />
+      <div class="cover-overlay"></div>
+      <div class="hero-inner cust-container">
+        <div class="hero-top-bar">
+          <div class="table-pill">
+            <lucide-icon [img]="UtensilsCrossed" [size]="14"></lucide-icon>
+            Table {{ table()?.tableNumber }} • {{ table()?.tableName }}
+          </div>
+          <div class="hero-right-tools">
+            <div class="conn-pill" [class.online]="socketState() === 'connected'">
+              <lucide-icon [img]="socketState() === 'connected' ? Wifi : WifiOff" [size]="13"></lucide-icon>
+              {{ socketState() === 'connected' ? 'Live' : 'Syncing' }}
+            </div>
+            @if (rest.enabledLanguages.length > 1) {
+              <div class="lang-switch">
+                @for (l of rest.enabledLanguages; track l) {
+                  <button
+                    type="button"
+                    [class.active]="i18n.lang() === l"
+                    (click)="setLanguage(l)"
+                  >
+                    {{ l === 'en' ? 'EN' : l === 'mr' ? 'मराठी' : 'हिंदी' }}
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="brand-row">
+          @if (rest.logoUrl) {
+            <img [src]="resolveImage(rest.logoUrl)" [alt]="rest.name" class="rest-logo" />
+          }
+          <div>
+            <h1>{{ rest.name }}</h1>
+            <p class="welcome">{{ getWelcomeText() }}</p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="cust-container main-content">
+      <!-- Active Orders Banner -->
+      @if (tableOrders().length > 0) {
+        <div class="active-orders-strip" (click)="ordersDrawerOpen.set(true)">
+          <div>
+            <strong>{{ i18n.t('activeOrders') }} ({{ tableOrders().length }})</strong>
+            <span>Latest: #{{ tableOrders()[0].order_number }} • {{ i18n.t('status_' + tableOrders()[0].status) }}</span>
+          </div>
+          <button type="button" class="track-btn">{{ i18n.t('trackOrder') }}</button>
+        </div>
+      }
+
+      <!-- Table Service Request Cards -->
+      <section class="section-block">
+        <h2 class="section-title">{{ i18n.t('tableServices') }}</h2>
+        <div class="services-grid">
+          @for (svc of serviceCards; track svc.type) {
+            <button
+              type="button"
+              class="service-card"
+              [class.cooling]="(cooldownMap()[svc.type] || 0) > 0"
+              (click)="openServicePrompt(svc.type)"
+            >
+              <div class="svc-icon">
+                @switch (svc.type) {
+                  @case ('water_bottle') { <lucide-icon [img]="Droplets" [size]="20"></lucide-icon> }
+                  @case ('table_cleaning') { <lucide-icon [img]="Sparkles" [size]="20"></lucide-icon> }
+                  @case ('call_waiter') { <lucide-icon [img]="BellRing" [size]="20"></lucide-icon> }
+                  @case ('request_bill') { <lucide-icon [img]="Receipt" [size]="20"></lucide-icon> }
+                }
+              </div>
+              <div class="svc-text">
+                <strong>{{ i18n.t(svc.labelKey) }}</strong>
+                @if ((cooldownMap()[svc.type] || 0) > 0) {
+                  <span class="cooldown-badge">{{ i18n.t('cooldownActive') }} {{ cooldownMap()[svc.type] }}s</span>
+                } @else {
+                  <span>{{ i18n.t(svc.descKey) }}</span>
+                }
+              </div>
+            </button>
+          }
+        </div>
+      </section>
+
+      <!-- Search & Veg Filter -->
+      <div class="search-bar-row">
+        <div class="search-box">
+          <lucide-icon [img]="Search" [size]="18" class="s-icon"></lucide-icon>
+          <input
+            type="text"
+            [ngModel]="searchQuery()"
+            (ngModelChange)="searchQuery.set($event)"
+            [placeholder]="i18n.t('searchPlaceholder')"
+          />
+        </div>
+        <button
+          type="button"
+          class="veg-toggle"
+          [class.active]="vegOnly()"
+          (click)="vegOnly.set(!vegOnly())"
+        >
+          <span class="veg-dot-box"><span class="dot"></span></span>
+          {{ i18n.t('vegOnly') }}
+        </button>
+      </div>
+
+      <!-- Category Navigation Pills -->
+      <div class="category-pills">
+        <button
+          type="button"
+          class="cat-pill"
+          [class.active]="selectedCategoryId() === 'all'"
+          (click)="selectedCategoryId.set('all')"
+        >
+          {{ i18n.t('allCategories') }}
+        </button>
+        @for (cat of categories(); track cat.id) {
+          <button
+            type="button"
+            class="cat-pill"
+            [class.active]="selectedCategoryId() === cat.id"
+            (click)="selectedCategoryId.set(cat.id)"
+          >
+            {{ i18n.pickLocalized(cat, 'name') }}
+          </button>
+        }
+      </div>
+
+      <!-- Featured Dishes Carousel -->
+      @if (selectedCategoryId() === 'all' && !searchQuery() && featuredItems().length > 0) {
+        <section class="section-block">
+          <h2 class="section-title"><lucide-icon [img]="Star" [size]="18"></lucide-icon> {{ i18n.t('featuredDishes') }}</h2>
+          <div class="featured-row">
+            @for (item of featuredItems(); track item.id) {
+              <div class="featured-card">
+                <img [src]="resolveImage(item.image_url)" [alt]="item.name" />
+                <div class="f-body">
+                  <div class="diet-row">
+                    <span class="diet-mark" [class.nonveg]="!item.is_veg"><span></span></span>
+                    <span class="prep"><lucide-icon [img]="Clock" [size]="12"></lucide-icon> {{ item.prep_time_minutes }} {{ i18n.t('mins') }}</span>
+                  </div>
+                  <h3>{{ i18n.pickLocalized(item, 'name') }}</h3>
+                  <div class="f-foot">
+                    <strong>{{ rest.currencySymbol }}{{ item.price | number:'1.0-2' }}</strong>
+                    @if (getQty(item.id) === 0) {
+                      <button type="button" class="add-btn" (click)="addToCart(item)">
+                        <lucide-icon [img]="Plus" [size]="14"></lucide-icon> {{ i18n.t('addToCart') }}
+                      </button>
+                    } @else {
+                      <div class="stepper">
+                        <button type="button" (click)="decrementFromCart(item.id)"><lucide-icon [img]="Minus" [size]="14"></lucide-icon></button>
+                        <span>{{ getQty(item.id) }}</span>
+                        <button type="button" (click)="addToCart(item)"><lucide-icon [img]="Plus" [size]="14"></lucide-icon></button>
+                      </div>
+                    }
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- Full Menu Grid -->
+      <section class="section-block">
+        <div class="section-head">
+          <h2 class="section-title"><lucide-icon [img]="Flame" [size]="18"></lucide-icon> {{ i18n.t('menuTitle') }}</h2>
+          <span class="count-label">{{ filteredItems().length }} dishes</span>
+        </div>
+
+        @if (filteredItems().length === 0) {
+          <div class="df-card df-empty-state">
+            <h4>No matching dishes found</h4>
+            <p>Try clearing your search or category filter.</p>
+          </div>
+        } @else {
+          <div class="menu-grid">
+            @for (item of filteredItems(); track item.id) {
+              <article class="food-card" [class.sold-out]="!item.is_available">
+                <div class="food-info">
+                  <div class="diet-row">
+                    <span class="diet-mark" [class.nonveg]="!item.is_veg"><span></span></span>
+                    @if (item.is_popular) {
+                      <span class="popular-tag">Popular</span>
+                    }
+                    <span class="prep"><lucide-icon [img]="Clock" [size]="12"></lucide-icon> {{ item.prep_time_minutes }}m</span>
+                  </div>
+                  <h3>{{ i18n.pickLocalized(item, 'name') }}</h3>
+                  <p class="desc">{{ i18n.pickLocalized(item, 'description') }}</p>
+                  <div class="price-action-row">
+                    <span class="price">{{ rest.currencySymbol }}{{ item.price | number:'1.0-2' }}</span>
+                    @if (!item.is_available) {
+                      <span class="unavail-pill">{{ i18n.t('unavailable') }}</span>
+                    } @else if (getQty(item.id) === 0) {
+                      <button type="button" class="add-btn" (click)="addToCart(item)">
+                        <lucide-icon [img]="Plus" [size]="14"></lucide-icon> {{ i18n.t('addToCart') }}
+                      </button>
+                    } @else {
+                      <div class="stepper">
+                        <button type="button" (click)="decrementFromCart(item.id)"><lucide-icon [img]="Minus" [size]="14"></lucide-icon></button>
+                        <span>{{ getQty(item.id) }}</span>
+                        <button type="button" (click)="addToCart(item)"><lucide-icon [img]="Plus" [size]="14"></lucide-icon></button>
+                      </div>
+                    }
+                  </div>
+                </div>
+                <div class="food-thumb">
+                  <img [src]="resolveImage(item.image_url)" [alt]="item.name" />
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </section>
+    </main>
+
+    <!-- Floating Bottom Cart Bar -->
+    @if (cartCount() > 0) {
+      <div class="floating-cart-wrap">
+        <button type="button" class="floating-cart-btn" (click)="cartOpen.set(true)">
+          <div class="fc-left">
+            <lucide-icon [img]="ShoppingBag" [size]="20"></lucide-icon>
+            <span>{{ cartCount() }} item(s) • {{ rest.currencySymbol }}{{ cartTotal() | number:'1.2-2' }}</span>
+          </div>
+          <span class="fc-cta">{{ i18n.t('viewCart') }} →</span>
+        </button>
+      </div>
+    }
+
+    <!-- Slide-Over Cart Drawer -->
+    @if (cartOpen()) {
+      <div class="drawer-backdrop" (click)="cartOpen.set(false)">
+        <aside class="cart-drawer" (click)="$event.stopPropagation()">
+          <div class="drawer-head">
+            <h3>{{ i18n.t('yourOrder') }} • Table {{ table()?.tableNumber }}</h3>
+            <button type="button" class="icon-close" (click)="cartOpen.set(false)"><lucide-icon [img]="X" [size]="20"></lucide-icon></button>
+          </div>
+
+          <div class="drawer-body">
+            @if (cart().length === 0) {
+              <p class="empty-msg">{{ i18n.t('emptyCart') }}</p>
+            } @else {
+              <div class="cart-items">
+                @for (ci of cart(); track ci.foodItem.id) {
+                  <div class="cart-row">
+                    <div class="ci-meta">
+                      <strong>{{ i18n.pickLocalized(ci.foodItem, 'name') }}</strong>
+                      <span>{{ rest.currencySymbol }}{{ ci.foodItem.price | number:'1.2-2' }} × {{ ci.quantity }}</span>
+                    </div>
+                    <div class="ci-controls">
+                      <div class="stepper">
+                        <button type="button" (click)="decrementFromCart(ci.foodItem.id)"><lucide-icon [img]="Minus" [size]="13"></lucide-icon></button>
+                        <span>{{ ci.quantity }}</span>
+                        <button type="button" (click)="addToCart(ci.foodItem)"><lucide-icon [img]="Plus" [size]="13"></lucide-icon></button>
+                      </div>
+                      <button type="button" class="trash-btn" (click)="removeFromCart(ci.foodItem.id)">
+                        <lucide-icon [img]="Trash2" [size]="15"></lucide-icon>
+                      </button>
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <div class="cart-inputs">
+                <input type="text" class="df-input" [(ngModel)]="guestName" [placeholder]="i18n.t('guestName')" />
+                <input type="tel" class="df-input" [(ngModel)]="guestPhone" [placeholder]="i18n.t('guestPhone')" />
+                <textarea class="df-textarea" rows="2" [(ngModel)]="specialInstructions" [placeholder]="i18n.t('specialInstructions')"></textarea>
+              </div>
+
+              <div class="bill-summary">
+                <div class="b-line"><span>{{ i18n.t('subtotal') }}</span><span>{{ rest.currencySymbol }}{{ cartSubtotal() | number:'1.2-2' }}</span></div>
+                <div class="b-line"><span>{{ rest.taxName }} ({{ rest.taxRate }}%)</span><span>{{ rest.currencySymbol }}{{ cartTax() | number:'1.2-2' }}</span></div>
+                @if (cartServiceCharge() > 0) {
+                  <div class="b-line"><span>{{ i18n.t('serviceCharge') }} ({{ rest.serviceChargeRate }}%)</span><span>{{ rest.currencySymbol }}{{ cartServiceCharge() | number:'1.2-2' }}</span></div>
+                }
+                <div class="b-total"><span>{{ i18n.t('grandTotal') }}</span><span>{{ rest.currencySymbol }}{{ cartTotal() | number:'1.2-2' }}</span></div>
+              </div>
+            }
+          </div>
+
+          @if (cart().length > 0) {
+            <div class="drawer-foot">
+              <button type="button" class="place-order-btn" [disabled]="submittingOrder()" (click)="placeOrder()">
+                {{ submittingOrder() ? i18n.t('placingOrder') : i18n.t('placeOrder') }}
+              </button>
+            </div>
+          }
+        </aside>
+      </div>
+    }
+
+    <!-- Active Orders List Modal -->
+    @if (ordersDrawerOpen()) {
+      <div class="df-modal-backdrop" (click)="ordersDrawerOpen.set(false)">
+        <div class="df-modal" (click)="$event.stopPropagation()">
+          <div class="df-modal-header">
+            <h3>{{ i18n.t('activeOrders') }} • Table {{ table()?.tableNumber }}</h3>
+            <button type="button" class="icon-close" (click)="ordersDrawerOpen.set(false)"><lucide-icon [img]="X" [size]="18"></lucide-icon></button>
+          </div>
+          <div class="df-modal-body">
+            @for (ord of tableOrders(); track ord.order_number) {
+              <div class="table-order-item" (click)="openOrderTracking(ord.order_number)">
+                <div>
+                  <strong>#{{ ord.order_number }}</strong>
+                  <div class="sub">{{ ord.items.length }} items • {{ rest.currencySymbol }}{{ ord.total_amount | number:'1.2-2' }}</div>
+                </div>
+                <app-status-badge [status]="ord.status" />
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- Live Order Tracking Modal -->
+    @if (trackedOrder(); as ord) {
+      <div class="df-modal-backdrop" (click)="trackedOrder.set(null)">
+        <div class="df-modal" (click)="$event.stopPropagation()">
+          <div class="df-modal-header">
+            <div>
+              <h3>{{ i18n.t('trackOrder') }} #{{ ord.order_number }}</h3>
+              <small style="color:#64748b">Table {{ ord.table_number }} • {{ i18n.t('estPrep') }}: {{ ord.estimated_prep_minutes || rest.estimatedPrepMinutes }} {{ i18n.t('mins') }}</small>
+            </div>
+            <button type="button" class="icon-close" (click)="trackedOrder.set(null)"><lucide-icon [img]="X" [size]="18"></lucide-icon></button>
+          </div>
+          <div class="df-modal-body">
+            @if (ord.status === 'cancelled') {
+              <div class="cancelled-box">
+                <strong>Order Cancelled</strong>
+                @if (ord.rejection_reason) {
+                  <p>Reason: {{ ord.rejection_reason }}</p>
+                }
+              </div>
+            } @else {
+              <div class="timeline">
+                @for (step of trackingSteps; track step) {
+                  <div class="t-step" [class.reached]="isStepReached(ord.status, step)" [class.current]="ord.status === step">
+                    <div class="t-dot">
+                      <lucide-icon [img]="CheckCircle2" [size]="15"></lucide-icon>
+                    </div>
+                    <span>{{ i18n.t('status_' + step) }}</span>
+                  </div>
+                }
+              </div>
+            }
+
+            <div class="order-items-summary">
+              <h4>Order Summary</h4>
+              @for (item of ord.items; track $index) {
+                <div class="oi-line">
+                  <span>{{ item.quantity }}× {{ item.item_name_snapshot }}</span>
+                  <span>{{ rest.currencySymbol }}{{ item.line_total | number:'1.2-2' }}</span>
+                </div>
+              }
+              <div class="oi-total">
+                <span>{{ i18n.t('grandTotal') }}</span>
+                <strong>{{ rest.currencySymbol }}{{ ord.total_amount | number:'1.2-2' }}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- Service Request Note Modal -->
+    @if (pendingServiceType(); as sType) {
+      <div class="df-modal-backdrop" (click)="pendingServiceType.set(null)">
+        <div class="df-modal" style="max-width: 420px" (click)="$event.stopPropagation()">
+          <div class="df-modal-header">
+            <h3>{{ sType.replace('_', ' ') | titlecase }}</h3>
+            <button type="button" class="icon-close" (click)="pendingServiceType.set(null)"><lucide-icon [img]="X" [size]="18"></lucide-icon></button>
+          </div>
+          <div class="df-modal-body">
+            <label class="df-label">{{ i18n.t('optionalNote') }}</label>
+            <textarea class="df-textarea" rows="3" [(ngModel)]="serviceNote" placeholder="e.g. Chilled bottle, extra napkins..."></textarea>
+          </div>
+          <div class="df-modal-footer">
+            <button type="button" class="df-btn df-btn-secondary" (click)="pendingServiceType.set(null)">Cancel</button>
+            <button type="button" class="place-order-btn" style="width:auto;padding:10px 20px" [disabled]="sendingServiceReq()" (click)="submitServiceRequest()">
+              {{ sendingServiceReq() ? 'Sending...' : i18n.t('sendRequest') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+  }
+</div>
