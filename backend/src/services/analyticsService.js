@@ -38,7 +38,7 @@ async function getDashboardData(tenantId) {
       [tenantId]
     ),
     db.query(
-      `SELECT CONCAT('W', WEEK(created_at, 1)) AS label,
+      `SELECT MIN(CONCAT('W', WEEK(created_at, 1))) AS label,
               MIN(DATE_FORMAT(created_at, '%Y-%m-%d')) AS weekStart,
               COUNT(*) AS orders,
               COALESCE(SUM(CASE WHEN status != 'cancelled' THEN total_amount ELSE 0 END), 0) AS sales
@@ -169,7 +169,7 @@ async function getReports(tenantId, { dateFrom, dateTo } = {}) {
       [tenantId, from, to]
     ),
     db.query(
-      `SELECT CONCAT(YEAR(created_at), '-W', LPAD(WEEK(created_at, 1), 2, '0')) AS period,
+      `SELECT MIN(CONCAT(YEAR(created_at), '-W', LPAD(WEEK(created_at, 1), 2, '0'))) AS period,
               COUNT(*) AS orderCount,
               COALESCE(SUM(CASE WHEN status != 'cancelled' THEN total_amount ELSE 0 END), 0) AS revenue
        FROM orders

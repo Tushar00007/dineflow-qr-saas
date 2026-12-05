@@ -23,7 +23,7 @@ services:
       - key: DB_PASSWORD
         sync: false
       - key: DB_NAME
-        value: dineflow_saas
+        value: defaultdb
       - key: DB_SSL
         value: "true"
       - key: DB_SSL_REJECT_UNAUTHORIZED

@@ -5,7 +5,8 @@ const env = require('../config/env');
 
 async function runSeed() {
   const seedPath = path.resolve(__dirname, '../../../database/seed.sql');
-  const sql = fs.readFileSync(seedPath, 'utf8');
+  const safeDb = String(env.db.database || 'dineflow_saas').replace(/[^a-zA-Z0-9_]/g, '');
+  const sql = fs.readFileSync(seedPath, 'utf8').replace(/`dineflow_saas`/g, `\`${safeDb}\``);
 
   const connection = await mysql.createConnection({
     host: env.db.host,

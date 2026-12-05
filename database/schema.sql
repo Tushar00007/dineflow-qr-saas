@@ -383,7 +383,7 @@ CREATE TABLE `restaurant_settings` (
   `currency_code` VARCHAR(10) NOT NULL DEFAULT 'INR',
   `currency_symbol` VARCHAR(10) NOT NULL DEFAULT '₹',
   `default_language` VARCHAR(10) NOT NULL DEFAULT 'en',
-  `enabled_languages` LONGTEXT NOT NULL DEFAULT '["en","mr","hi"]',
+  `enabled_languages` VARCHAR(100) NOT NULL DEFAULT '["en","mr","hi"]',
   `estimated_prep_minutes` INT UNSIGNED NOT NULL DEFAULT 20,
   `service_request_cooldown_seconds` INT UNSIGNED NOT NULL DEFAULT 120,
   `opening_hours` LONGTEXT NULL,
